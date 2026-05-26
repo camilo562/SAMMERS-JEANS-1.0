@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { obtenerProductos } from '../services/productosService'
 import { filtrarPromocionesVigentes, calcularPrecioFinal } from '../services/promocionesService'
+import { useSEO } from '../hooks/useSEO'
 
 // Opciones de filtros (basados en tus productos)
 const CATEGORIAS = ['cargo', 'slim', 'mom', 'recto']
@@ -17,6 +18,12 @@ const COLORES = ['azul', 'negro', 'gris']
 const GENEROS = ['hombre', 'mujer']
 
 function Catalogo() {
+  // SEO: Título y descripción para el catálogo
+  useSEO({
+    titulo: 'Catálogo de Jeans',
+    descripcion: 'Explora nuestra colección completa de jeans en Colombia. Estilos baggy, slim, cargo, mom y más. Envíos a todo el país.'
+  })
+
   const [productos, setProductos] = useState([])
   const [promociones, setPromociones] = useState([])
   const [cargando, setCargando] = useState(true)

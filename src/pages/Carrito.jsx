@@ -9,8 +9,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Trash2, ShoppingBag, CheckSquare, Square, X, LogIn, UserPlus } from 'lucide-react'
 import { useCarrito } from '../context/CarritoContext'
 import { useAuth } from '../context/AuthContext'
+import { useSEO } from '../hooks/useSEO'
 
 function Carrito() {
+  // SEO: Título de la página del carrito
+  useSEO({
+    titulo: 'Mi Carrito',
+    descripcion: 'Revisa los productos que has seleccionado y continua con tu compra en SAMMERS-JEANS.'
+  })
+
   const { items, eliminarDelCarrito, actualizarCantidad, totalItems } = useCarrito()
   const { usuario } = useAuth()
   const navigate = useNavigate()

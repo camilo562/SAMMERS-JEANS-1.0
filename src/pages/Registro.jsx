@@ -1,8 +1,15 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { registrarUsuario } from '../services/authService'
+import { useSEO } from '../hooks/useSEO'
 
 function Registro() {
+  // SEO: Título de la página de registro
+  useSEO({
+    titulo: 'Crear Cuenta',
+    descripcion: 'Regístrate en SAMMERS-JEANS para comprar los mejores jeans de Colombia con envio a todo el país.'
+  })
+
   const navigate = useNavigate()
   
   const [formData, setFormData] = useState({

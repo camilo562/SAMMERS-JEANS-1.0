@@ -1,8 +1,15 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { iniciarSesion } from '../services/authService'
+import { useSEO } from '../hooks/useSEO'
 
 function Login() {
+  // SEO: Título de la página de login
+  useSEO({
+    titulo: 'Iniciar Sesión',
+    descripcion: 'Inicia sesión en SAMMERS-JEANS para gestionar tus pedidos y acceder a ofertas exclusivas.'
+  })
+
   const navigate = useNavigate()
   
   const [formData, setFormData] = useState({

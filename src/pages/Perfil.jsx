@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { cerrarSesion } from '../services/authService'
 import { obtenerPedidosUsuario } from '../services/pedidosService'
+import { useSEO } from '../hooks/useSEO'
 
 // --- Helpers ---
 const ESTADOS = {
@@ -159,6 +160,12 @@ function TarjetaPedido({ pedido }) {
 
 // --- Componente principal Perfil ---
 function Perfil() {
+  // SEO: Título de la página de perfil
+  useSEO({
+    titulo: 'Mi Perfil',
+    descripcion: 'Gestiona tu información personal y revisa el historial de tus pedidos en SAMMERS-JEANS.'
+  })
+
   const { usuario, perfil } = useAuth()
   const navigate = useNavigate()
 

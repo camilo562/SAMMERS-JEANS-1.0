@@ -3,10 +3,13 @@
  * Actúa como el centro de control. Este archivo organiza todas las páginas 
  * y define las rutas de navegación. La aplicación queda envuelta en los contextos 
  * de Auth y Carrito para que la información del usuario esté siempre disponible.
+ * El componente <ErrorBoundary> actúa como red de seguridad: captura cualquier 
+ * error inesperado y muestra una pantalla amigable en lugar de una página en blanco.
  */
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { CarritoProvider } from './context/CarritoContext'
+import ErrorBoundary from './components/ErrorBoundary'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import AdminLayout from './components/layout/AdminLayout'
@@ -28,9 +31,10 @@ import './App.css'
 
 function App() {
   return (
-    <AuthProvider>
-      <CarritoProvider>
-        <BrowserRouter>
+    <ErrorBoundary>
+      <AuthProvider>
+        <CarritoProvider>
+          <BrowserRouter>
           <Routes>
             {/**
              * BLOQUE: Rutas para Clientes
@@ -88,9 +92,10 @@ function App() {
               </RutaAdmin>
             } />
           </Routes>
-        </BrowserRouter>
-      </CarritoProvider>
-    </AuthProvider>
+          </BrowserRouter>
+        </CarritoProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   )
 }
 

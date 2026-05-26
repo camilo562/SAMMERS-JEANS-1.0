@@ -52,6 +52,15 @@
   }
 }
 
+/* ----- Navbar dark search placeholder ----- */
+nav input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+nav input {
+  color-scheme: dark;
+}
+
 /* ----- Utility Classes ----- */
 @layer utilities {
   .text-balance {
