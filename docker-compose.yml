@@ -1,0 +1,17 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sammerjeans_frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      # Sincroniza los archivos locales con el contenedor para ver cambios en tiempo real
+      - .:/app
+      # Evita sobreescribir los modulos de node del contenedor con los locales
+      - /app/node_modules
+    environment:
+      # Asegura que el live-reload funcione en entornos como Docker
+      - CHOKIDAR_USEPOLLING=true
+      - VITE_PORT=5173
