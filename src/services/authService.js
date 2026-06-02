@@ -72,3 +72,34 @@ export async function obtenerPerfil(userId) {
   if (error) throw error
   return data
 }
+
+/**
+ * PASO 1 — Recuperación de contraseña:
+ * Envía un correo con el enlace mágico de recuperación al email dado.
+ * Supabase maneja el envío del correo y la generación del token seguro.
+ * El usuario recibirá un link que lo llevará a /actualizar-password.
+ * 
+ * @param {string} email - Correo del usuario que olvidó su contraseña
+ * @param {string} redirectTo - URL a la que Supabase redirigirá tras validar el token
+ */
+export async function solicitarRecuperacionPassword(email, redirectTo) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo,
+  })
+  if (error) throw error
+}
+
+/**
+ * PASO 2 — Actualizar contraseña:
+ * Una vez que el usuario llega desde el link del correo (con sesión activa),
+ * este método actualiza su contraseña en Supabase Auth.
+ * Solo funciona cuando hay una sesión activa (token del link de recuperación).
+ * 
+ * @param {string} nuevaPassword - La nueva contraseña elegida por el usuario
+ */
+export async function actualizarPassword(nuevaPassword) {
+  const { error } = await supabase.auth.updateUser({
+    password: nuevaPassword,
+  })
+  if (error) throw error
+}

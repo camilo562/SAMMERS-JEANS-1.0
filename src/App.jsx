@@ -21,6 +21,8 @@ import Perfil from './pages/Perfil'
 import DetalleProducto from './pages/DetalleProducto'
 import Checkout from './pages/Checkout'
 import Carrito from './pages/Carrito'
+import RecuperarPassword from './pages/RecuperarPassword'
+import ActualizarPassword from './pages/ActualizarPassword'
 // Admin pages
 import Dashboard from './pages/admin/Dashboard'
 import Productos from './pages/admin/Productos'
@@ -54,6 +56,8 @@ function App() {
                     <Route path="/producto/:id" element={<DetalleProducto />} />
                     <Route path="/carrito" element={<Carrito />} />
                     <Route path="/checkout" element={<Checkout />} />
+                    <Route path="/recuperar-password" element={<RecuperarPassword />} />
+                    <Route path="/actualizar-password" element={<ActualizarPassword />} />
                   </Routes>
                 </main>
                 <Footer />
