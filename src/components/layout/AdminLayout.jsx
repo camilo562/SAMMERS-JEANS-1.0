@@ -1,7 +1,7 @@
 import { NavLink, useNavigate, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Package, ShoppingBag,
-  Users, Tag, LogOut, ChevronRight, Menu, X, ArrowLeft
+  Users, Tag, LogOut, ChevronRight, Menu, X, ArrowLeft, BarChart
 } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { to: '/admin/pedidos',    label: 'Pedidos',     Icono: ShoppingBag },
   { to: '/admin/usuarios',   label: 'Usuarios',    Icono: Users },
   { to: '/admin/promociones',label: 'Promociones', Icono: Tag },
+  { to: '/admin/reportes',   label: 'Reportes',    Icono: BarChart },
 ]
 
 function AdminLayout({ children }) {

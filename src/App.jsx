@@ -29,6 +29,7 @@ import Productos from './pages/admin/Productos'
 import Pedidos from './pages/admin/Pedidos'
 import Usuarios from './pages/admin/Usuarios'
 import Promociones from './pages/admin/Promociones'
+import Reportes from './pages/admin/Reportes'
 import './App.css'
 
 function App() {
@@ -93,6 +94,11 @@ function App() {
             <Route path="/admin/promociones" element={
               <RutaAdmin>
                 <AdminLayout><Promociones /></AdminLayout>
+              </RutaAdmin>
+            } />
+            <Route path="/admin/reportes" element={
+              <RutaAdmin>
+                <AdminLayout><Reportes /></AdminLayout>
               </RutaAdmin>
             } />
           </Routes>

@@ -168,3 +168,99 @@ export async function eliminarPromocion(id) {
   const { error } = await supabase.from('promociones').delete().eq('id', id)
   if (error) throw error
 }
+
+
+// BLOQUE: REPORTES
+// Genera el reporte de rendimiento del negocio para el administrador.
+// Consolida datos de ventas, productos y clientes en un solo objeto.
+
+/**
+ * Recopila y procesa todos los datos necesarios para el módulo de reportes:
+ * - Resumen general (ventas totales, ingresos del mes, clientes activos)
+ * - Ventas mensuales de los últimos 6 meses para la gráfica de barras
+ * - Top 5 productos más vendidos por cantidad de unidades
+ * - Distribución de pedidos por estado
+ */
+export async function obtenerDatosReportes() {
+  const [
+    { data: pedidos },
+    { data: detalles },
+  ] = await Promise.all([
+    supabase
+      .from('pedidos')
+      .select('id, total, estado, created_at, usuario_id')
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('detalles_pedido')
+      .select('cantidad, precio_unitario, productos(nombre, imagen)'),
+  ])
+
+  const pedidosActivos = pedidos?.filter(p => p.estado !== 'cancelado') || []
+
+  // --- Ventas mensuales: últimos 6 meses ---
+  const ahora = new Date()
+  const ventasMensuales = Array.from({ length: 6 }, (_, i) => {
+    const fecha = new Date(ahora.getFullYear(), ahora.getMonth() - (5 - i), 1)
+    const year = fecha.getFullYear()
+    const month = fecha.getMonth()
+    const label = fecha.toLocaleDateString('es-CO', { month: 'short' })
+    const pedidosMes = pedidosActivos.filter(p => {
+      const d = new Date(p.created_at)
+      return d.getFullYear() === year && d.getMonth() === month
+    })
+    return {
+      label: label.charAt(0).toUpperCase() + label.slice(1),
+      ingresos: pedidosMes.reduce((acc, p) => acc + Number(p.total), 0),
+      cantidad: pedidosMes.length,
+    }
+  })
+
+  // --- Top 5 productos por unidades vendidas ---
+  const mapaProductos = {}
+  detalles?.forEach(d => {
+    const nombre = d.productos?.nombre || 'Producto eliminado'
+    const imagen = d.productos?.imagen || ''
+    if (!mapaProductos[nombre]) {
+      mapaProductos[nombre] = { nombre, imagen, unidades: 0, ingresos: 0 }
+    }
+    mapaProductos[nombre].unidades += d.cantidad
+    mapaProductos[nombre].ingresos += d.cantidad * Number(d.precio_unitario)
+  })
+  const topProductos = Object.values(mapaProductos)
+    .sort((a, b) => b.unidades - a.unidades)
+    .slice(0, 5)
+
+  // --- Distribución por estado ---
+  const ESTADOS_LISTA = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado']
+  const porEstado = ESTADOS_LISTA.map(estado => ({
+    estado,
+    cantidad: pedidos?.filter(p => p.estado === estado).length || 0,
+  }))
+
+  // --- Ingresos del mes actual ---
+  const ingresosMesActual = pedidosActivos
+    .filter(p => {
+      const d = new Date(p.created_at)
+      return d.getFullYear() === ahora.getFullYear() && d.getMonth() === ahora.getMonth()
+    })
+    .reduce((acc, p) => acc + Number(p.total), 0)
+
+  // --- Clientes únicos con al menos un pedido activo ---
+  const clientesActivos = new Set(pedidosActivos.map(p => p.usuario_id)).size
+
+  // --- Unidades totales vendidas ---
+  const unidadesVendidas = detalles?.reduce((acc, d) => acc + d.cantidad, 0) || 0
+
+  return {
+    resumen: {
+      totalVentas: pedidosActivos.reduce((acc, p) => acc + Number(p.total), 0),
+      ingresosMesActual,
+      totalPedidos: pedidosActivos.length,
+      clientesActivos,
+      unidadesVendidas,
+    },
+    ventasMensuales,
+    topProductos,
+    porEstado,
+  }
+}
