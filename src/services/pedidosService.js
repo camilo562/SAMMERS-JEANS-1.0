@@ -70,3 +70,51 @@ export async function obtenerPedidosUsuario(usuarioId) {
   if (error) throw error
   return data
 }
+
+// Guarda la referencia única de Wompi generada para un pedido específico
+export async function guardarReferenciaWompi(pedidoId, referencia) {
+  const { error } = await supabase
+    .from('pedidos')
+    .update({ wompi_referencia: referencia })
+    .eq('id', pedidoId)
+
+  if (error) throw error
+}
+
+// Busca un pedido usando la referencia de Wompi (útil para la página de resultado)
+export async function obtenerPedidoPorReferencia(referencia) {
+  const { data, error } = await supabase
+    .from('pedidos')
+    .select(`
+      *,
+      detalles_pedido (
+        *,
+        productos (nombre, imagen)
+      )
+    `)
+    .eq('wompi_referencia', referencia)
+    .single()
+
+  if (error && error.code !== 'PGRST116') throw error // PGRST116 es "no rows returned"
+  return data
+}
+
+// Actualiza el estado del pedido basándose en la respuesta de Wompi
+export async function actualizarEstadoPedidoWompi(referencia, transactionId, statusWompi) {
+  let nuevoEstado = 'pendiente'
+  if (statusWompi === 'APPROVED') nuevoEstado = 'pagado'
+  else if (statusWompi === 'DECLINED' || statusWompi === 'ERROR' || statusWompi === 'VOIDED') nuevoEstado = 'cancelado'
+
+  const { data, error } = await supabase
+    .from('pedidos')
+    .update({ 
+      estado: nuevoEstado,
+      wompi_transaction_id: transactionId
+    })
+    .eq('wompi_referencia', referencia)
+    .select()
+    .single()
+
+  if (error) throw error
+  return data
+}

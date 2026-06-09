@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
-import { ShoppingBag, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react'
+import { ShoppingBag, ChevronDown, ChevronUp, MapPin, X, CreditCard } from 'lucide-react'
 import { obtenerTodosPedidos, actualizarEstadoPedido } from '../../services/adminService'
 
 const ESTADOS = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado']
 const ESTADOS_COLORS = {
-  pendiente:  'bg-yellow-100 text-yellow-700 border-yellow-200',
-  pagado:     'bg-blue-100 text-blue-700 border-blue-200',
-  enviado:    'bg-indigo-100 text-indigo-700 border-indigo-200',
-  entregado:  'bg-green-100 text-green-700 border-green-200',
-  cancelado:  'bg-red-100 text-red-700 border-red-200',
+  pendiente: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+  pagado: 'bg-green-100 text-green-700 border-green-200',
+  enviado: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+  entregado: 'bg-green-100 text-green-700 border-green-200',
+  cancelado: 'bg-red-100 text-red-700 border-red-200',
 }
 
 function formatCOP(v) { return `$${Number(v).toLocaleString('es-CO')}` }
@@ -123,7 +123,7 @@ function Pedidos() {
                         <p className="text-sm font-semibold text-text-primary capitalize">
                           {cliente?.nombre} {cliente?.apellido}
                         </p>
-                        <span className="text-xs text-text-muted font-mono">#{p.id.slice(0,8).toUpperCase()}</span>
+                        <span className="text-xs text-text-muted font-mono">#{p.id.slice(0, 8).toUpperCase()}</span>
                       </div>
                       <p className="text-xs text-text-muted mt-0.5">{formatFecha(p.created_at)}</p>
                       {info.ciudad && (
@@ -155,8 +155,8 @@ function Pedidos() {
                               {d.productos?.imagen
                                 ? <img src={d.productos.imagen} alt={d.productos.nombre} className="w-full h-full object-cover" />
                                 : <div className="w-full h-full flex items-center justify-center bg-surface">
-                                    <ShoppingBag className="w-4 h-4 text-border" />
-                                  </div>}
+                                  <ShoppingBag className="w-4 h-4 text-border" />
+                                </div>}
                             </div>
                             <div className="flex-1">
                               <p className="text-sm font-medium text-text-primary">{d.productos?.nombre}</p>
@@ -178,6 +178,32 @@ function Pedidos() {
                             <MapPin className="w-3.5 h-3.5 text-primary" /> Dirección de envío
                           </p>
                           <p>{info.direccion_envio}, {info.ciudad}, {info.departamento}</p>
+                        </div>
+                      )}
+
+                      {p.wompi_transaction_id && (
+                        <div className="bg-white rounded-xl border border-border p-3 text-xs text-text-secondary">
+                          <p className="font-semibold mb-2 flex items-center gap-1 text-primary">
+                            <CreditCard className="w-3.5 h-3.5" /> Información de Pago (Wompi)
+                          </p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <span className="text-text-muted">Método:</span>
+                              <p className="font-medium uppercase">{p.wompi_payment_method || 'N/A'}</p>
+                            </div>
+                            <div>
+                              <span className="text-text-muted">Estado Wompi:</span>
+                              <p className="font-medium uppercase">{p.wompi_estado || 'N/A'}</p>
+                            </div>
+                            <div>
+                              <span className="text-text-muted">ID Transacción:</span>
+                              <p className="font-mono text-[10px] break-all">{p.wompi_transaction_id}</p>
+                            </div>
+                            <div>
+                              <span className="text-text-muted">Referencia:</span>
+                              <p className="font-mono text-[10px] break-all">{p.wompi_referencia}</p>
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>

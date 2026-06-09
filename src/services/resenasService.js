@@ -19,21 +19,29 @@ import { supabase } from './supabaseClient'
  * @returns {Promise<Array>} - Lista de reseñas con datos del autor
  */
 export async function obtenerResenasPorProducto(productoId) {
-  const { data, error } = await supabase
+  // 1. Obtener las reseñas sin join (evita error de FK faltante)
+  const { data: resenas, error } = await supabase
     .from('resenas')
-    .select(`
-      id,
-      calificacion,
-      comentario,
-      fecha,
-      usuario_id,
-      perfiles (nombre, apellido)
-    `)
+    .select('id, calificacion, comentario, fecha, usuario_id')
     .eq('producto_id', productoId)
     .order('fecha', { ascending: false })
 
   if (error) throw error
-  return data || []
+  if (!resenas || resenas.length === 0) return []
+
+  // 2. Obtener los perfiles de los autores en una segunda consulta
+  const usuarioIds = [...new Set(resenas.map(r => r.usuario_id))]
+  const { data: perfiles } = await supabase
+    .from('perfiles')
+    .select('id, nombre, apellido')
+    .in('id', usuarioIds)
+
+  // 3. Combinar: agregar nombre del autor a cada reseña
+  const perfilesMap = Object.fromEntries((perfiles || []).map(p => [p.id, p]))
+  return resenas.map(resena => ({
+    ...resena,
+    perfiles: perfilesMap[resena.usuario_id] || { nombre: 'Usuario', apellido: '' }
+  }))
 }
 
 /**

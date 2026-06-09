@@ -26,6 +26,7 @@ export async function registrarUsuario({ email, password, nombre, apellido, tipo
     .from('perfiles')
     .insert({
       id: userId,
+      email,
       nombre,
       apellido,
       tipo_documento,

@@ -8,7 +8,7 @@ import { obtenerMetricasDashboard } from '../../services/adminService'
 
 const ESTADOS_BADGE = {
   pendiente: 'bg-yellow-100 text-yellow-700',
-  pagado: 'bg-blue-100 text-blue-700',
+  pagado: 'bg-green-100 text-green-700',
   enviado: 'bg-indigo-100 text-indigo-700',
   entregado: 'bg-green-100 text-green-700',
   cancelado: 'bg-red-100 text-red-700',

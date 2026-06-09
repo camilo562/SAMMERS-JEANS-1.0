@@ -9,8 +9,9 @@ import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useCarrito } from '../context/CarritoContext'
-import { crearPedido } from '../services/pedidosService'
-import { CreditCard, Truck, AlertCircle, User, CheckCircle, XCircle, FlaskConical } from 'lucide-react'
+import { crearPedido, guardarReferenciaWompi } from '../services/pedidosService'
+import { generarReferenciaWompi, abrirWidgetWompi } from '../services/wompiService'
+import { CreditCard, Truck, AlertCircle, User } from 'lucide-react'
 import { useSEO } from '../hooks/useSEO'
 
 function Checkout() {
@@ -28,10 +29,7 @@ function Checkout() {
   // Recibir los items seleccionados desde el Carrito
   const itemsAComprar = location.state?.itemsAComprar || []
 
-  // Redireccionar si tratan de entrar directo sin items o sin login
-  if (!usuario) return <Navigate to="/login" />
-  if (itemsAComprar.length === 0) return <Navigate to="/carrito" />
-
+  // ⚠️ Los hooks SIEMPRE deben estar antes de cualquier return condicional (Reglas de React)
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
   const [mostrarModalSim, setMostrarModalSim] = useState(false)
@@ -44,6 +42,11 @@ function Checkout() {
     detalles: ''
   })
 
+  // Redireccionar si tratan de entrar directo sin items o sin login
+  // (DEBE ir después de todos los hooks)
+  if (!usuario) return <Navigate to="/login" />
+  if (itemsAComprar.length === 0) return <Navigate to="/carrito" />
+
   // Calculos (Envio fijo de $14.000 como indico el usuario)
   const COSTO_ENVIO = 14000
   const subtotal = itemsAComprar.reduce((acc, i) => acc + Number(i.precio) * i.cantidad, 0)
@@ -55,20 +58,13 @@ function Checkout() {
     setDatosEnvio(prev => ({ ...prev, [name]: value }))
   }
 
-  // BLOQUE: Gestión de Pago
-  // Ejecuta la limpieza del carrito local y redirige al usuario una vez 
-  // que el pago es confirmado como exitoso.
-  const onPagoAprobado = () => {
+  // Ejecuta la limpieza del carrito local
+  const limpiarCarritoTrasPago = () => {
     itemsAComprar.forEach(item => eliminarDelCarrito(item.id, item.talla))
-    navigate('/perfil?tab=pedidos')
   }
 
-  // ----------------------------------------------------------------
-  // MODO SIMULACIÓN (solo activo en localhost para desarrollo)
-  // ----------------------------------------------------------------
-  const ES_LOCALHOST = window.location.hostname === 'localhost'
-
-  const procesarPagoSimulado = async (e) => {
+  // BLOQUE: Integración Wompi
+  const procesarPago = async (e) => {
     e.preventDefault()
 
     if (!datosEnvio.departamento || !datosEnvio.ciudad || !datosEnvio.direccion) {
@@ -80,41 +76,7 @@ function Checkout() {
       setCargando(true)
       setError(null)
 
-      // 1. Crear pedido real en Supabase (el trigger descuenta el stock aquí)
-      await crearPedido({
-        usuarioId: usuario.id,
-        items: itemsAComprar,
-        datosEnvio,
-        subtotal,
-        costoEnvio: COSTO_ENVIO
-      })
-
-      // 2. Mostrar modal de simulación
-      setMostrarModalSim(true)
-      setCargando(false)
-
-    } catch (err) {
-      console.error(err)
-      setError(`Hubo un error: ${err.message || 'Intenta nuevamente.'}`)
-      setCargando(false)
-    }
-  }
-
-  // BLOQUE: Integración Wompi (Producción)
-  // Crea el registro del pedido en la base de datos y abre el widget de Wompi 
-  // enviando el total en centavos y los datos de contacto del usuario.
-  const procesarPagoWompi = async (e) => {
-    e.preventDefault()
-
-    if (!datosEnvio.departamento || !datosEnvio.ciudad || !datosEnvio.direccion) {
-      setError('Por favor completa todos los campos obligatorios del envío.')
-      return
-    }
-
-    try {
-      setCargando(true)
-      setError(null)
-
+      // 1. Crear el pedido en estado 'pendiente'
       const pedidoGuardado = await crearPedido({
         usuarioId: usuario.id,
         items: itemsAComprar,
@@ -123,33 +85,39 @@ function Checkout() {
         costoEnvio: COSTO_ENVIO
       })
 
-      const checkout = new window.WidgetCheckout({
-        currency: 'COP',
+      // 2. Generar y guardar referencia de Wompi
+      const referencia = generarReferenciaWompi(pedidoGuardado.id)
+      await guardarReferenciaWompi(pedidoGuardado.id, referencia)
+
+      // 3. Preparar datos del cliente
+      const customerData = {
+        email: usuario.email,
+        fullName: `${perfil?.nombre || ''} ${perfil?.apellido || ''}`.trim(),
+        phoneNumber: perfil?.telefono || '',
+        phoneNumberPrefix: '+57',
+        legalId: perfil?.numero_documento || '',
+        legalIdType: perfil?.tipo_documento || 'CC'
+      }
+
+      // 4. Limpiar el carrito local (asumimos intención de compra)
+      limpiarCarritoTrasPago()
+
+      // 5. Abrir el Widget
+      const transaction = await abrirWidgetWompi({
         amountInCents: total * 100,
-        reference: `PEDIDO-${pedidoGuardado.id}-${Date.now()}`,
-        publicKey: 'pub_test_Q5yDA9xoKdePzhS8XuAMLuLMB5LwW3lS',
-        redirectUrl: `${window.location.origin}/perfil`,
-        customerData: {
-          email: usuario.email,
-          fullName: `${perfil?.nombre || ''} ${perfil?.apellido || ''}`.trim(),
-          phoneNumber: perfil?.telefono || '',
-          phoneNumberPrefix: '+57',
-          legalId: perfil?.numero_documento || '',
-          legalIdType: perfil?.tipo_documento || 'CC'
-        }
+        referencia,
+        customerData
       })
 
-      checkout.open((result) => {
-        const { status } = result.transaction
-        if (status === 'APPROVED') {
-          onPagoAprobado()
-        } else {
-          alert(`El pago no fue aprobado. Estado: ${status}`)
-          setCargando(false)
-        }
-      })
-
-      setCargando(false)
+      // Cuando el widget se cierra, recibimos la transacción. 
+      // Redirigimos manualmente a la página de resultados.
+      if (transaction && transaction.id) {
+        navigate(`/pago-resultado?id=${transaction.id}`)
+      } else {
+        // Si no hay id, probablemente el usuario cerró el widget sin pagar.
+        // Lo mandamos a sus pedidos para que vea el pedido pendiente.
+        navigate('/perfil?tab=pedidos')
+      }
 
     } catch (err) {
       console.error(err)
@@ -158,47 +126,8 @@ function Checkout() {
     }
   }
 
-  // Seleccionar cuál usar según el entorno
-  const procesarPago = ES_LOCALHOST ? procesarPagoSimulado : procesarPagoWompi
-
   return (
     <>
-      {/* ====== MODAL DE SIMULACIÓN DE PAGO (solo localhost) ====== */}
-      {mostrarModalSim && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
-            <div className="w-16 h-16 rounded-full bg-yellow-100 flex items-center justify-center mx-auto mb-4">
-              <FlaskConical className="w-8 h-8 text-yellow-600" />
-            </div>
-            <h2 className="font-display font-bold text-xl text-primary mb-1">Modo Simulación</h2>
-            <p className="text-sm text-text-secondary mb-2">
-              Estás en <span className="font-semibold text-yellow-600">localhost</span>. El pedido ya fue creado y el stock descontado.
-            </p>
-            <p className="text-sm text-text-muted mb-6">
-              ¿Cómo quieres simular el resultado del pago?
-            </p>
-            <div className="flex flex-col gap-3">
-              <button
-                onClick={() => { setMostrarModalSim(false); onPagoAprobado() }}
-                className="w-full flex items-center justify-center gap-2 py-3 bg-green-500 hover:bg-green-600 text-white rounded-xl font-semibold transition-colors"
-              >
-                <CheckCircle className="w-5 h-5" />
-                Simular Pago Aprobado
-              </button>
-              <button
-                onClick={() => { setMostrarModalSim(false); setCargando(false) }}
-                className="w-full flex items-center justify-center gap-2 py-3 border border-error/30 text-error hover:bg-error/5 rounded-xl font-semibold transition-colors"
-              >
-                <XCircle className="w-5 h-5" />
-                Simular Pago Rechazado
-              </button>
-            </div>
-            <p className="text-xs text-text-muted mt-4">
-              En producción este modal no aparecerá — se usará el Widget de Wompi real.
-            </p>
-          </div>
-        </div>
-      )}
       <section className="max-w-6xl mx-auto px-4 py-10 animate-fade-in">
         <h1 className="font-display text-3xl font-bold text-primary mb-8">
           Finalizar Compra
@@ -357,17 +286,11 @@ function Checkout() {
                 className="w-full bg-[#1A1A1A] hover:bg-black text-white py-4 rounded-xl font-display font-semibold transition-colors flex items-center justify-center gap-2 shadow-md disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {cargando ? 'Preparando pedido...' : (
-                  <>
-                    {ES_LOCALHOST
-                      ? <><FlaskConical className="w-5 h-5" /> Simular Pago (Localhost)</>
-                      : <><CreditCard className="w-5 h-5" /> Pagar con Wompi</>}
-                  </>
+                  <><CreditCard className="w-5 h-5" /> Ir a pagar</>
                 )}
               </button>
               <p className="text-xs text-center text-text-muted mt-3">
-                {ES_LOCALHOST
-                  ? ' Modo desarrollo: simula el pago sin Wompi. El stock sí se descuenta.'
-                  : 'Serás redirigido a una pasarela segura para elegir Nequi, Bancolombia u otros medios de pago.'}
+                Serás redirigido a la pasarela segura de Wompi para elegir tu método de pago.
               </p>
             </div>
           </div>

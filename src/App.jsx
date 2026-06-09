@@ -23,6 +23,7 @@ import Checkout from './pages/Checkout'
 import Carrito from './pages/Carrito'
 import RecuperarPassword from './pages/RecuperarPassword'
 import ActualizarPassword from './pages/ActualizarPassword'
+import PagoResultado from './pages/PagoResultado'
 // Admin pages
 import Dashboard from './pages/admin/Dashboard'
 import Productos from './pages/admin/Productos'
@@ -38,70 +39,71 @@ function App() {
       <AuthProvider>
         <CarritoProvider>
           <BrowserRouter>
-          <Routes>
-            {/**
+            <Routes>
+              {/**
              * BLOQUE: Rutas para Clientes
              * Esta sección agrupa las páginas que incluyen Navbar y Footer. 
              * Representa la parte de la tienda que ve cualquier visitante.
              */}
-            <Route path="/*" element={
-              <div className="min-h-screen flex flex-col bg-surface">
-                <Navbar />
-                <main className="flex-1">
-                  <Routes>
-                    <Route path="/" element={<Catalogo />} />
-                    <Route path="/catalogo" element={<Catalogo />} />
-                    <Route path="/registro" element={<Registro />} />
-                    <Route path="/login" element={<Login />} />
-                    <Route path="/perfil" element={<Perfil />} />
-                    <Route path="/producto/:id" element={<DetalleProducto />} />
-                    <Route path="/carrito" element={<Carrito />} />
-                    <Route path="/checkout" element={<Checkout />} />
-                    <Route path="/recuperar-password" element={<RecuperarPassword />} />
-                    <Route path="/actualizar-password" element={<ActualizarPassword />} />
-                  </Routes>
-                </main>
-                <Footer />
-              </div>
-            } />
+              <Route path="/*" element={
+                <div className="min-h-screen flex flex-col bg-surface">
+                  <Navbar />
+                  <main className="flex-1">
+                    <Routes>
+                      <Route path="/" element={<Catalogo />} />
+                      <Route path="/catalogo" element={<Catalogo />} />
+                      <Route path="/registro" element={<Registro />} />
+                      <Route path="/login" element={<Login />} />
+                      <Route path="/perfil" element={<Perfil />} />
+                      <Route path="/producto/:id" element={<DetalleProducto />} />
+                      <Route path="/carrito" element={<Carrito />} />
+                      <Route path="/checkout" element={<Checkout />} />
+                      <Route path="/recuperar-password" element={<RecuperarPassword />} />
+                      <Route path="/actualizar-password" element={<ActualizarPassword />} />
+                      <Route path="/pago-resultado" element={<PagoResultado />} />
+                    </Routes>
+                  </main>
+                  <Footer />
+                </div>
+              } />
 
-            {/**
+              {/**
              * BLOQUE: Panel Administrativo
              * Contiene las herramientas de gestión exclusivas. 
              * El componente <RutaAdmin> bloquea el acceso a cualquier persona 
              * que no tenga los permisos necesarios.
              */}
-            <Route path="/admin" element={
-              <RutaAdmin>
-                <AdminLayout><Dashboard /></AdminLayout>
-              </RutaAdmin>
-            } />
-            <Route path="/admin/productos" element={
-              <RutaAdmin>
-                <AdminLayout><Productos /></AdminLayout>
-              </RutaAdmin>
-            } />
-            <Route path="/admin/pedidos" element={
-              <RutaAdmin>
-                <AdminLayout><Pedidos /></AdminLayout>
-              </RutaAdmin>
-            } />
-            <Route path="/admin/usuarios" element={
-              <RutaAdmin>
-                <AdminLayout><Usuarios /></AdminLayout>
-              </RutaAdmin>
-            } />
-            <Route path="/admin/promociones" element={
-              <RutaAdmin>
-                <AdminLayout><Promociones /></AdminLayout>
-              </RutaAdmin>
-            } />
-            <Route path="/admin/reportes" element={
-              <RutaAdmin>
-                <AdminLayout><Reportes /></AdminLayout>
-              </RutaAdmin>
-            } />
-          </Routes>
+              <Route path="/admin" element={
+                <RutaAdmin>
+                  <AdminLayout><Dashboard /></AdminLayout>
+                </RutaAdmin>
+              } />
+              <Route path="/admin/productos" element={
+                <RutaAdmin>
+                  <AdminLayout><Productos /></AdminLayout>
+                </RutaAdmin>
+              } />
+              <Route path="/admin/pedidos" element={
+                <RutaAdmin>
+                  <AdminLayout><Pedidos /></AdminLayout>
+                </RutaAdmin>
+              } />
+              <Route path="/admin/usuarios" element={
+                <RutaAdmin>
+                  <AdminLayout><Usuarios /></AdminLayout>
+                </RutaAdmin>
+              } />
+              <Route path="/admin/promociones" element={
+                <RutaAdmin>
+                  <AdminLayout><Promociones /></AdminLayout>
+                </RutaAdmin>
+              } />
+              <Route path="/admin/reportes" element={
+                <RutaAdmin>
+                  <AdminLayout><Reportes /></AdminLayout>
+                </RutaAdmin>
+              } />
+            </Routes>
           </BrowserRouter>
         </CarritoProvider>
       </AuthProvider>

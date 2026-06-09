@@ -13,7 +13,7 @@ import { useSEO } from '../hooks/useSEO'
 // --- Helpers ---
 const ESTADOS = {
   pendiente:  { label: 'Pendiente',  color: 'bg-yellow-100 text-yellow-700 border-yellow-200', Icono: Clock },
-  pagado:     { label: 'Pagado',     color: 'bg-blue-100 text-blue-700 border-blue-200',       Icono: CheckCircle },
+  pagado:     { label: 'Pagado',     color: 'bg-green-100 text-green-700 border-green-200',       Icono: CheckCircle },
   enviado:    { label: 'Enviado',    color: 'bg-indigo-100 text-indigo-700 border-indigo-200', Icono: Truck },
   entregado:  { label: 'Entregado', color: 'bg-green-100 text-green-700 border-green-200',    Icono: PackageCheck },
   cancelado:  { label: 'Cancelado', color: 'bg-red-100 text-red-700 border-red-200',          Icono: XCircle },
