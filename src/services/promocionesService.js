@@ -37,12 +37,16 @@ export function obtenerMejorDescuento(producto, promociones) {
   const promoEspecifica = promociones.find(p => p.producto_id === producto.id)
   if (promoEspecifica) return promoEspecifica
 
-  // 2. Si no hay una para el Jean específico, miramos si hay una para toda su Categoría
+  // 2. Si no hay específica, mirar si hay una para su Categoría
   const promoCategoria = promociones.find(p => 
-    p.categoria?.toLowerCase() === producto.categoria?.toLowerCase() && !p.producto_id
+    p.categoria && p.categoria.toLowerCase() === producto.categoria?.toLowerCase()
   )
+  if (promoCategoria) return promoCategoria
+
+  // 3. Si no hay ni producto ni categoría, es una promoción GLOBAL (para "Todas")
+  const promoGlobal = promociones.find(p => !p.producto_id && !p.categoria)
   
-  return promoCategoria || null
+  return promoGlobal || null
 }
 
 /**

@@ -76,10 +76,9 @@ function FormPromocion({ promo, onGuardar, onCerrar, guardando }) {
     const data = { ...form, descuento_porcentaje: Number(form.descuento_porcentaje) }
     
     // BLOQUE: Limpieza de lógica
-    // Al seleccionar un producto específico, se anula la categoría.
-    // Al seleccionar solo categoría, se anula el producto_id.
-    if (form.producto_id) data.categoria = null
-    if (form.categoria && !form.producto_id) data.producto_id = null
+    if (data.producto_id) data.categoria = null
+    if (!data.producto_id) data.producto_id = null
+    if (!data.categoria) data.categoria = null
     
     onGuardar(data, promo?.id)
   }

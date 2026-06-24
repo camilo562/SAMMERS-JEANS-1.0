@@ -5,13 +5,25 @@
  */
 import { supabase } from './supabaseClient'
 
-// Esta función trae la lista completa para mostrarla en la página principal.
-export async function obtenerProductos() {
-  const { data, error } = await supabase
+/**
+ * Trae los productos del catálogo. Si se pasa un término de búsqueda,
+ * filtra por nombre o categoría usando ilike (insensible a mayúsculas).
+ * @param {string} busqueda - Término de búsqueda (opcional)
+ */
+export async function obtenerProductos(busqueda = '') {
+  let query = supabase
     .from('productos')
-    .select('*')
+    .select('*, variantes(*)')
     .order('created_at', { ascending: false })
 
+  if (busqueda.trim()) {
+    // Busca coincidencias parciales en nombre o categoría
+    query = query.or(
+      `nombre.ilike.%${busqueda.trim()}%,categoria.ilike.%${busqueda.trim()}%`
+    )
+  }
+
+  const { data, error } = await query
   if (error) throw error
   return data
 }

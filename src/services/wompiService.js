@@ -92,9 +92,44 @@ export function abrirWidgetWompi({ amountInCents, referencia, customerData }) {
       setTimeout(() => {
         try {
           const checkout = new window.WidgetCheckout(configWidget)
+
+          // Flag para saber si el callback oficial de Wompi ya disparó.
+          let callbackFired = false
+
+          // ─────────────────────────────────────────────────────────────────
+          // SAFETY NET: Cuando el usuario cierra el widget con la X sin pagar,
+          // Wompi no siempre dispara el callback de checkout.open().
+          // Esto deja la Promise colgada indefinidamente y el botón
+          // se queda en "Abriendo pasarela..." para siempre.
+          //
+          // Solución: Escuchar el evento 'focus' de la ventana principal.
+          // Cuando el modal de Wompi se cierra, la ventana recupera el foco.
+          // Si en ese momento el callback aún no ha disparado, resolvemos
+          // con null para que el Checkout pueda mostrar el aviso y
+          // desbloquear el botón de pago.
+          // ─────────────────────────────────────────────────────────────────
+          const onWindowFocus = () => {
+            window.removeEventListener('focus', onWindowFocus)
+            if (!callbackFired) {
+              console.warn('[Wompi] Widget cerrado sin completar el pago (detectado por window.focus).')
+              resolve(null) // → Checkout recibirá null y mostrará el aviso
+            }
+          }
+
+          // Registrar el listener con un pequeño delay para evitar que se
+          // dispare inmediatamente si la ventana ya tiene foco al abrir.
+          setTimeout(() => {
+            window.addEventListener('focus', onWindowFocus)
+          }, 500)
+
           checkout.open((result) => {
-            resolve(result.transaction)
+            // Callback oficial de Wompi: se dispara al completar o cancelar
+            // el pago desde dentro del widget (no solo al cerrar con X).
+            callbackFired = true
+            window.removeEventListener('focus', onWindowFocus) // limpiar listener
+            resolve(result?.transaction ?? null)
           })
+
         } catch (widgetError) {
           console.error('[Wompi] Error interno del widget:', widgetError)
           const errorMsg = widgetError?.message || String(widgetError)
@@ -114,16 +149,28 @@ export function abrirWidgetWompi({ amountInCents, referencia, customerData }) {
  * @param {string} transactionId - ID de la transacción devuelto por Wompi
  * @returns {Promise<object>} Datos de la transacción (status, reference, etc)
  */
-export async function consultarTransaccionWompi(transactionId) {
-  try {
-    const response = await fetch(`https://sandbox.wompi.co/v1/transactions/${transactionId}`)
-    const json = await response.json()
-    if (!response.ok) {
-      throw new Error(json.error?.messages?.join(', ') || 'Error al consultar Wompi')
+export async function consultarTransaccionWompi(transactionId, retries = 3, delayMs = 1500) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch(`https://sandbox.wompi.co/v1/transactions/${transactionId}`)
+      const json = await response.json()
+      
+      if (!response.ok) {
+        // Si es 404 y aún tenemos reintentos, lanzamos error para que el catch lo maneje y espere
+        if (response.status === 404 && attempt < retries) {
+          throw new Error('Transacción aún no encontrada (404)')
+        }
+        throw new Error(json.error?.messages?.join(', ') || 'Error al consultar Wompi')
+      }
+      return json.data
+    } catch (error) {
+      console.warn(`[Wompi] Intento ${attempt} fallido consultando transacción:`, error.message)
+      if (attempt < retries) {
+        await new Promise(resolve => setTimeout(resolve, delayMs))
+      } else {
+        console.error('[Wompi] Error final consultando transacción:', error)
+        throw error
+      }
     }
-    return json.data
-  } catch (error) {
-    console.error('[Wompi] Error consultando transacción:', error)
-    throw error
   }
 }

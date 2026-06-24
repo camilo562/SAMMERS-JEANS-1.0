@@ -29,7 +29,7 @@ function Modal({ titulo, onCerrar, children }) {
 }
 
 function VariantesEditor({ variantes, setVariantes }) {
-  const agregar = () => setVariantes(v => [...v, { talla: '', color: '', stock: 0, _nuevo: true }])
+  const agregar = () => setVariantes(v => [...v, { talla: '', color: '', stock: 0 }])
   const actualizar = (idx, campo, valor) =>
     setVariantes(v => v.map((item, i) => i === idx ? { ...item, [campo]: valor } : item))
   const quitar = (idx) => setVariantes(v => v.filter((_, i) => i !== idx))

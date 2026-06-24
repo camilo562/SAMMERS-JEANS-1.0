@@ -67,7 +67,8 @@ export function AuthProvider({ children }) {
   const valor = {
     usuario,
     perfil,
-    cargandoAuth
+    cargandoAuth,
+    setPerfil
   }
 
   return (

@@ -60,6 +60,18 @@ export async function cerrarSesion() {
   if (error) throw error
 }
 
+export async function actualizarPerfil(userId, nuevosDatos) {
+  const { data, error } = await supabase
+    .from('perfiles')
+    .update(nuevosDatos)
+    .eq('id', userId)
+    .select()
+    .single()
+
+  if (error) throw error
+  return data
+}
+
 /**
  * Recupera los datos del perfil (nombre, rol, documento) desde la base de datos.
  */

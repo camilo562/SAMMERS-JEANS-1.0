@@ -24,6 +24,8 @@ import Carrito from './pages/Carrito'
 import RecuperarPassword from './pages/RecuperarPassword'
 import ActualizarPassword from './pages/ActualizarPassword'
 import PagoResultado from './pages/PagoResultado'
+import SobreNosotros from './pages/Sobre_nosotros'
+import PreguntasFrecuentes from './pages/PreguntasFrecuentes'
 // Admin pages
 import Dashboard from './pages/admin/Dashboard'
 import Productos from './pages/admin/Productos'
@@ -61,6 +63,8 @@ function App() {
                       <Route path="/recuperar-password" element={<RecuperarPassword />} />
                       <Route path="/actualizar-password" element={<ActualizarPassword />} />
                       <Route path="/pago-resultado" element={<PagoResultado />} />
+                      <Route path="/sobre-nosotros" element={<SobreNosotros />} />
+                      <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentes />} />
                     </Routes>
                   </main>
                   <Footer />

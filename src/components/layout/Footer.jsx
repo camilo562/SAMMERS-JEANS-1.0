@@ -15,9 +15,9 @@ function Footer() {
           <div>
             <h4 className="font-display font-semibold text-secondary-light mb-4 text-lg">Información</h4>
             <ul className="space-y-2 text-sm text-gray-300">
-              <li><Link to="/" className="hover:text-white transition-colors">Inicio</Link></li>
+              <li><Link to="/catalogo" className="hover:text-white transition-colors">Inicio</Link></li>
               <li><Link to="/catalogo" className="hover:text-white transition-colors">Catálogo</Link></li>
-              <li><a href="#" className="hover:text-white transition-colors">Política de privacidad</a></li>
+              <li><Link to="/sobre-nosotros" className="hover:text-white transition-colors">Política de privacidad</Link></li>
             </ul>
           </div>
 
@@ -25,9 +25,9 @@ function Footer() {
           <div>
             <h4 className="font-display font-semibold text-secondary-light mb-4 text-lg">Ayuda</h4>
             <ul className="space-y-2 text-sm text-gray-300">
-              <li><a href="#" className="hover:text-white transition-colors">Preguntas frecuentes</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Envíos</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Devoluciones</a></li>
+              <li><Link to="/preguntas-frecuentes" className="hover:text-white transition-colors">Preguntas frecuentes</Link></li>
+              <li><Link to="/preguntas-frecuentes" className="hover:text-white transition-colors">Envíos</Link></li>
+              <li><Link to="/preguntas-frecuentes" className="hover:text-white transition-colors">Devoluciones</Link></li>
             </ul>
           </div>
 
@@ -35,8 +35,8 @@ function Footer() {
           <div>
             <h4 className="font-display font-semibold text-secondary-light mb-4 text-lg">Sobre nosotros</h4>
             <ul className="space-y-2 text-sm text-gray-300">
-              <li><a href="#" className="hover:text-white transition-colors">Nuestra historia</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Contacto</a></li>
+              <li><Link to="/sobre-nosotros" className="hover:text-white transition-colors">Nuestra historia</Link></li>
+              <li><a href="mailto:admin@sammerjeans.com" className="hover:text-white transition-colors">Contacto</a></li>
             </ul>
           </div>
 
@@ -44,8 +44,8 @@ function Footer() {
           <div>
             <h4 className="font-display font-semibold text-secondary-light mb-4 text-lg">Métodos de Pago</h4>
             <ul className="space-y-2 text-sm text-gray-300">
-              <li>Nequi</li>
-              <li>Bancolombia</li>
+              <li><Link to="https://www.nequi.com.co">Nequi</Link></li>
+              <li><Link to="https://www.grupobancolombia.com">Bancolombia</Link></li>
             </ul>
           </div>
         </div>

@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react'
 import {
   User, Mail, Phone, CreditCard, LogOut,
   ShoppingBag, Package, MapPin, ChevronDown, ChevronUp,
-  Clock, CheckCircle, Truck, PackageCheck, XCircle
+  Clock, CheckCircle, Truck, PackageCheck, XCircle,
+  Edit2, Save, X
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { cerrarSesion } from '../services/authService'
+import { cerrarSesion, actualizarPerfil } from '../services/authService'
 import { obtenerPedidosUsuario } from '../services/pedidosService'
 import { useSEO } from '../hooks/useSEO'
 
@@ -166,11 +167,104 @@ function Perfil() {
     descripcion: 'Gestiona tu información personal y revisa el historial de tus pedidos en SAMMERS-JEANS.'
   })
 
-  const { usuario, perfil } = useAuth()
+  const { usuario, perfil, setPerfil } = useAuth()
   const navigate = useNavigate()
 
   const [tabActiva, setTabActiva] = useState('datos')
   const [pedidos, setPedidos] = useState([])
+  
+  // Estados para edición
+  const [editando, setEditando] = useState(false)
+  const [cargandoUpdate, setCargandoUpdate] = useState(false)
+  const [errorUpdate, setErrorUpdate] = useState('')
+  const [errores, setErrores] = useState({})
+  const [formData, setFormData] = useState({
+    nombre: perfil?.nombre || '',
+    apellido: perfil?.apellido || '',
+    tipo_documento: perfil?.tipo_documento || 'CC',
+    numero_documento: perfil?.numero_documento || '',
+    telefono: perfil?.telefono || ''
+  })
+
+  // Actualiza los formData si el perfil cambia en el contexto (ej. al cargar)
+  useEffect(() => {
+    if (perfil && !editando) {
+      setFormData({
+        nombre: perfil.nombre || '',
+        apellido: perfil.apellido || '',
+        tipo_documento: perfil.tipo_documento || 'CC',
+        numero_documento: perfil.numero_documento || '',
+        telefono: perfil.telefono || ''
+      })
+    }
+  }, [perfil, editando])
+
+  const handleEditClick = () => {
+    setErrores({})
+    setErrorUpdate('')
+    setEditando(true)
+  }
+
+  const handleCancelEdit = () => {
+    // Restaurar valores originales
+    if (perfil) {
+      setFormData({
+        nombre: perfil.nombre || '',
+        apellido: perfil.apellido || '',
+        tipo_documento: perfil.tipo_documento || 'CC',
+        numero_documento: perfil.numero_documento || '',
+        telefono: perfil.telefono || ''
+      })
+    }
+    setErrores({})
+    setErrorUpdate('')
+    setEditando(false)
+  }
+
+  const validarEdicion = () => {
+    const nuevosErrores = {}
+    if (!formData.nombre.trim()) nuevosErrores.nombre = 'El nombre es obligatorio'
+    if (!formData.apellido.trim()) nuevosErrores.apellido = 'El apellido es obligatorio'
+    
+    if (!formData.numero_documento.trim()) {
+      nuevosErrores.numero_documento = 'Obligatorio'
+    } else if (!/^\d{8,10}$/.test(formData.numero_documento)) {
+      nuevosErrores.numero_documento = 'Debe tener entre 8 y 10 dígitos'
+    }
+
+    if (!formData.telefono.trim()) {
+      nuevosErrores.telefono = 'Obligatorio'
+    } else if (!/^3\d{9}$/.test(formData.telefono)) {
+      nuevosErrores.telefono = '10 dígitos, iniciar con 3'
+    }
+
+    setErrores(nuevosErrores)
+    return Object.keys(nuevosErrores).length === 0
+  }
+
+  const handleGuardarEdicion = async (e) => {
+    e.preventDefault()
+    if (!validarEdicion()) return
+
+    setCargandoUpdate(true)
+    setErrorUpdate('')
+    try {
+      const perfilActualizado = await actualizarPerfil(usuario.id, formData)
+      setPerfil(perfilActualizado)
+      setEditando(false)
+    } catch (error) {
+      console.error('Error actualizando perfil:', error)
+      setErrorUpdate('No se pudieron guardar los cambios.')
+    } finally {
+      setCargandoUpdate(false)
+    }
+  }
+
+  const handleFormChange = (e) => {
+    const { name, value } = e.target
+    setFormData(prev => ({ ...prev, [name]: value }))
+    if (errores[name]) setErrores(prev => ({ ...prev, [name]: null }))
+  }
   const [cargandoPedidos, setCargandoPedidos] = useState(false)
   const [errorPedidos, setErrorPedidos] = useState(null)
 
@@ -246,33 +340,163 @@ function Perfil() {
         {/* ——— TAB: Datos Personales ——— */}
         {tabActiva === 'datos' && (
           <div className="p-6 space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[
-                { Icono: User,       label: 'Nombre completo',    valor: `${perfil?.nombre || ''} ${perfil?.apellido || ''}`, extra: 'capitalize' },
-                { Icono: Mail,       label: 'Correo electrónico', valor: usuario?.email },
-                { Icono: CreditCard, label: 'Documento',          valor: `${perfil?.tipo_documento || ''} ${perfil?.numero_documento || ''}`, extra: '' },
-                { Icono: Phone,      label: 'Teléfono',           valor: perfil?.telefono },
-              ].map(({ Icono, label, valor, extra }) => (
-                <div key={label} className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-primary/5 flex items-center justify-center shrink-0">
-                    <Icono className="w-4 h-4 text-primary" />
-                  </div>
+            {errorUpdate && (
+              <div className="bg-error/10 border border-error/30 text-error rounded-lg p-3 text-sm">
+                {errorUpdate}
+              </div>
+            )}
+
+            {!editando ? (
+              <>
+                <div className="mb-4">
+                  <h3 className="font-semibold text-text-primary">Información de contacto</h3>
+                </div>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {[
+                    { Icono: User,       label: 'Nombre completo',    valor: `${perfil?.nombre || ''} ${perfil?.apellido || ''}`, extra: 'capitalize' },
+                    { Icono: Mail,       label: 'Correo electrónico', valor: usuario?.email },
+                    { Icono: CreditCard, label: 'Documento',          valor: `${perfil?.tipo_documento || ''} ${perfil?.numero_documento || ''}`, extra: '' },
+                    { Icono: Phone,      label: 'Teléfono',           valor: perfil?.telefono },
+                  ].map(({ Icono, label, valor, extra }) => (
+                    <div key={label} className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-primary/5 flex items-center justify-center shrink-0">
+                        <Icono className="w-4 h-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-text-muted">{label}</p>
+                        <p className={`text-sm font-medium text-text-primary ${extra}`}>{valor}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-3 mt-6">
+                  <button
+                    onClick={handleEditClick}
+                    className="flex items-center gap-2 w-full justify-center px-4 py-2 border border-primary/30
+                               text-primary rounded-lg hover:bg-primary/5 transition-colors text-sm font-medium"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                    Editar Datos Personales
+                  </button>
+
+                  <button
+                    onClick={handleLogout}
+                    className="flex items-center gap-2 w-full justify-center px-4 py-2 border border-error/30
+                               text-error rounded-lg hover:bg-error/5 transition-colors text-sm font-medium"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Cerrar Sesión
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form onSubmit={handleGuardarEdicion} className="space-y-4 animate-fade-in">
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="font-semibold text-text-primary">Editar Información</h3>
+                  <button
+                    type="button"
+                    onClick={handleCancelEdit}
+                    className="p-1 text-text-muted hover:text-text-primary transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs text-text-muted">{label}</p>
-                    <p className={`text-sm font-medium text-text-primary ${extra}`}>{valor}</p>
+                    <label className="block text-xs font-medium text-text-secondary mb-1">Nombre</label>
+                    <input
+                      type="text"
+                      name="nombre"
+                      value={formData.nombre}
+                      onChange={handleFormChange}
+                      className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-1 transition-all ${
+                        errores.nombre ? 'border-error focus:border-error focus:ring-error/30' : 'border-border focus:border-primary focus:ring-primary/30'
+                      }`}
+                    />
+                    {errores.nombre && <p className="text-error text-xs mt-1">{errores.nombre}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-text-secondary mb-1">Apellido</label>
+                    <input
+                      type="text"
+                      name="apellido"
+                      value={formData.apellido}
+                      onChange={handleFormChange}
+                      className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-1 transition-all ${
+                        errores.apellido ? 'border-error focus:border-error focus:ring-error/30' : 'border-border focus:border-primary focus:ring-primary/30'
+                      }`}
+                    />
+                    {errores.apellido && <p className="text-error text-xs mt-1">{errores.apellido}</p>}
+                  </div>
+
+                  <div className="grid grid-cols-[80px_1fr] gap-2 sm:col-span-2">
+                    <div>
+                      <label className="block text-xs font-medium text-text-secondary mb-1">Tipo</label>
+                      <select
+                        name="tipo_documento"
+                        value={formData.tipo_documento}
+                        onChange={handleFormChange}
+                        className="w-full px-2 py-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 bg-white"
+                      >
+                        <option value="CC">CC</option>
+                        <option value="TI">TI</option>
+                        <option value="CE">CE</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-text-secondary mb-1">Documento</label>
+                      <input
+                        type="text"
+                        name="numero_documento"
+                        value={formData.numero_documento}
+                        onChange={handleFormChange}
+                        className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-1 transition-all ${
+                          errores.numero_documento ? 'border-error focus:border-error focus:ring-error/30' : 'border-border focus:border-primary focus:ring-primary/30'
+                        }`}
+                      />
+                      {errores.numero_documento && <p className="text-error text-xs mt-1">{errores.numero_documento}</p>}
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-medium text-text-secondary mb-1">Teléfono</label>
+                    <input
+                      type="tel"
+                      name="telefono"
+                      value={formData.telefono}
+                      onChange={handleFormChange}
+                      className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-1 transition-all ${
+                        errores.telefono ? 'border-error focus:border-error focus:ring-error/30' : 'border-border focus:border-primary focus:ring-primary/30'
+                      }`}
+                    />
+                    {errores.telefono && <p className="text-error text-xs mt-1">{errores.telefono}</p>}
                   </div>
                 </div>
-              ))}
-            </div>
 
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 w-full justify-center px-4 py-2 border border-error/30
-                         text-error rounded-lg hover:bg-error/5 transition-colors text-sm font-medium mt-4"
-            >
-              <LogOut className="w-4 h-4" />
-              Cerrar Sesión
-            </button>
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleCancelEdit}
+                    className="flex-1 py-2 px-4 border border-border rounded-lg text-sm font-medium text-text-secondary hover:bg-surface transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={cargandoUpdate}
+                    className="flex-1 py-2 px-4 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-light transition-colors disabled:opacity-70 flex items-center justify-center gap-2"
+                  >
+                    {cargandoUpdate ? 'Guardando...' : (
+                      <><Save className="w-4 h-4" /> Guardar</>
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         )}
 

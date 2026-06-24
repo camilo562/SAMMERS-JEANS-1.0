@@ -5,8 +5,8 @@
  * y el cálculo de precios finales según promociones vigentes.
  */
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { SlidersHorizontal, X, Search } from 'lucide-react'
 import { obtenerProductos } from '../services/productosService'
 import { filtrarPromocionesVigentes, calcularPrecioFinal } from '../services/promocionesService'
 import { useSEO } from '../hooks/useSEO'
@@ -29,23 +29,39 @@ function Catalogo() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
 
+  // Leer el término de búsqueda desde la URL (/catalogo?busqueda=jean)
+  const [searchParams] = useSearchParams()
+  const terminoBusqueda = searchParams.get('busqueda') || ''
+
   // Filtros
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('')
   const [tallaSeleccionada, setTallaSeleccionada] = useState('')
   const [colorSeleccionado, setColorSeleccionado] = useState('')
-  const [generoSeleccionado, setGeneroSeleccionado] = useState('')
+  const [generoSeleccionado, setGeneroSeleccionado] = useState(searchParams.get('genero') || '')
   const [filtrosMovilAbiertos, setFiltrosMovilAbiertos] = useState(false)
+
+  // Sincronizar el parámetro "genero" de la URL si el usuario navega desde el Navbar
+  useEffect(() => {
+    const generoUrl = searchParams.get('genero')
+    if (generoUrl !== null) {
+      setGeneroSeleccionado(generoUrl)
+    } else if (!searchParams.has('genero') && generoSeleccionado && !terminoBusqueda) {
+       // Opcional, pero dejémoslo simple
+    }
+  }, [searchParams])
 
   /**
    * BLOQUE: Carga de Información
    * Obtiene los productos y las promociones de forma simultánea.
-   * La ejecución en paralelo mediante Promise.all optimiza el tiempo de carga.
+   * Se re-ejecuta cada vez que el término de búsqueda en la URL cambia.
    */
   useEffect(() => {
+    setCargando(true)
+    setError(null)
     async function cargarProductos() {
       try {
         const [dataProductos, dataPromos] = await Promise.all([
-          obtenerProductos(),
+          obtenerProductos(terminoBusqueda),
           filtrarPromocionesVigentes()
         ])
         setProductos(dataProductos)
@@ -57,13 +73,28 @@ function Catalogo() {
       }
     }
     cargarProductos()
-  }, [])
+  }, [terminoBusqueda])
 
   // BLOQUE: Filtrado
-  // Determina qué jeans visualizar basándose en los filtros de categoría y género.
+  // Determina qué jeans visualizar basándose en los filtros seleccionados.
   const productosFiltrados = productos.filter((p) => {
+    // 1. Filtros principales del producto
     if (categoriaSeleccionada && p.categoria !== categoriaSeleccionada) return false
     if (generoSeleccionado && p.genero !== generoSeleccionado) return false
+
+    // 2. Filtros de las variantes (talla y color)
+    if (tallaSeleccionada) {
+      // Verifica si alguna variante del producto tiene la talla seleccionada
+      const tieneTalla = p.variantes?.some(v => String(v.talla) === String(tallaSeleccionada))
+      if (!tieneTalla) return false
+    }
+
+    if (colorSeleccionado) {
+      // Verifica si alguna variante del producto tiene el color seleccionado
+      const tieneColor = p.variantes?.some(v => v.color?.toLowerCase() === colorSeleccionado.toLowerCase())
+      if (!tieneColor) return false
+    }
+
     return true
   })
 
@@ -72,6 +103,7 @@ function Catalogo() {
     setTallaSeleccionada('')
     setColorSeleccionado('')
     setGeneroSeleccionado('')
+    setSearchParams({}) // Limpia también la URL
   }
 
   const hayFiltrosActivos = categoriaSeleccionada || tallaSeleccionada || colorSeleccionado || generoSeleccionado
@@ -207,6 +239,27 @@ function Catalogo() {
 
   return (
     <section className="max-w-7xl mx-auto px-4 py-8">
+
+      {/* Encabezado de resultados de búsqueda */}
+      {terminoBusqueda && (
+        <div className="mb-6 flex items-center gap-3">
+          <Search className="w-5 h-5 text-primary shrink-0" />
+          <div>
+            <p className="text-sm text-text-muted">
+              Resultados para:
+            </p>
+            <h1 className="font-display font-bold text-xl text-text-primary">
+              &ldquo;{terminoBusqueda}&rdquo;
+            </h1>
+          </div>
+          {productos.length > 0 && (
+            <span className="ml-auto text-sm text-text-muted bg-surface px-3 py-1 rounded-full border border-border">
+              {productos.length} {productos.length === 1 ? 'producto encontrado' : 'productos encontrados'}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Botón filtros en móvil */}
       <button
         onClick={() => setFiltrosMovilAbiertos(true)}
@@ -242,9 +295,32 @@ function Catalogo() {
         {/* Grid de productos */}
         <div className="flex-1">
           {productosFiltrados.length === 0 ? (
-            <p className="text-text-secondary text-center py-12">
-              No hay productos con los filtros seleccionados
-            </p>
+            <div className="flex flex-col items-center justify-center text-center py-20 px-4 bg-white border border-border rounded-2xl shadow-sm">
+              <div className="w-20 h-20 bg-surface rounded-full flex items-center justify-center mb-6">
+                <Search className="w-10 h-10 text-primary opacity-60" />
+              </div>
+
+              <h3 className="font-display font-bold text-2xl text-text-primary mb-2">
+                {terminoBusqueda ? `Sin resultados para "${terminoBusqueda}"` : 'No encontramos lo que buscas'}
+              </h3>
+
+              <p className="text-text-secondary max-w-md mb-8">
+                {terminoBusqueda
+                  ? 'Intenta buscando con palabras más generales o revisa los filtros que tienes aplicados actualmente.'
+                  : 'Prueba ajustando los filtros seleccionados o limpiándolos para ver todo nuestro catálogo.'}
+              </p>
+
+              <button
+                onClick={limpiarFiltros}
+                className="px-6 py-3 text-white font-semibold rounded-full transition-colors shadow-md hover:shadow-lg flex items-center gap-2"
+                style={{ backgroundColor: '#D4AF37' }}
+                onMouseEnter={e => e.currentTarget.style.backgroundColor = '#FDE047'}
+                onMouseLeave={e => e.currentTarget.style.backgroundColor = '#D4AF37'}
+              >
+                <X className="w-4 h-4 text-[#0F1A2E]" />
+                <span style={{ color: '#0F1A2E' }}>Limpiar todos los filtros</span>
+              </button>
+            </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
               {productosFiltrados.map((producto, index) => (
@@ -258,11 +334,11 @@ function Catalogo() {
                   className="group rounded-xl overflow-hidden border border-border bg-white
                              hover:shadow-lg hover:-translate-y-1 transition-all duration-300
                              animate-fade-in"
-                   style={{ animationDelay: `${index * 80}ms` }}
+                  style={{ animationDelay: `${index * 80}ms` }}
                 >
                   {(() => {
                     const { precioFinal, descuento, precioAnterior } = calcularPrecioFinal(producto, promociones)
-                    
+
                     return (
                       <>
                         {/* Imagen */}

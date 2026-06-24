@@ -8,7 +8,10 @@ import { supabase } from './supabaseClient'
 
 // Registra una nueva transacción de venta incluyendo los detalles del envío.
 // Devuelve el objeto del pedido tras el registro exitoso.
-export async function crearPedido({ usuarioId, items, datosEnvio, subtotal, costoEnvio }) {
+// @param {string} [estadoInicial='pendiente'] - Estado inicial del pedido.
+//   Usar 'pagado' cuando Wompi ya confirmó APPROVED, 'pendiente' para casos
+//   como Nequi/PSE que confirman de forma asíncrona.
+export async function crearPedido({ usuarioId, items, datosEnvio, subtotal, costoEnvio, estadoInicial = 'pendiente' }) {
   const total = subtotal + costoEnvio
 
   // Inserta el registro principal del pedido
@@ -17,7 +20,7 @@ export async function crearPedido({ usuarioId, items, datosEnvio, subtotal, cost
     .insert([
       {
         usuario_id: usuarioId,
-        estado: 'pendiente',
+        estado: estadoInicial,
         total,
         cliente_info: {
           direccion_envio: `${datosEnvio.direccion}, ${datosEnvio.detalles || ''}`.trim(),
@@ -71,6 +74,16 @@ export async function obtenerPedidosUsuario(usuarioId) {
   return data
 }
 
+// Cancela un pedido específico
+export async function cancelarPedido(pedidoId) {
+  const { error } = await supabase
+    .from('pedidos')
+    .update({ estado: 'cancelado' })
+    .eq('id', pedidoId)
+
+  if (error) throw error
+}
+
 // Guarda la referencia única de Wompi generada para un pedido específico
 export async function guardarReferenciaWompi(pedidoId, referencia) {
   const { error } = await supabase
@@ -100,21 +113,40 @@ export async function obtenerPedidoPorReferencia(referencia) {
 }
 
 // Actualiza el estado del pedido basándose en la respuesta de Wompi
-export async function actualizarEstadoPedidoWompi(referencia, transactionId, statusWompi) {
+export async function actualizarEstadoPedidoWompi(referencia, transactionId, statusWompi, paymentMethod) {
   let nuevoEstado = 'pendiente'
   if (statusWompi === 'APPROVED') nuevoEstado = 'pagado'
   else if (statusWompi === 'DECLINED' || statusWompi === 'ERROR' || statusWompi === 'VOIDED') nuevoEstado = 'cancelado'
 
+  // Garantizar que la sesión esté cargada antes de consultar para evitar fallos de RLS
+  await supabase.auth.getSession()
+
+  // 1. Fetch to see if it exists
+  const { data: existingOrder, error: selectError } = await supabase
+    .from('pedidos')
+    .select('id, estado')
+    .eq('wompi_referencia', referencia)
+    .single()
+
+  if (selectError || !existingOrder) {
+    throw new Error(`Error de lectura: No se encontró el pedido con referencia ${referencia}. Detalle: ${selectError?.message}`)
+  }
+
+  // 2. Update by ID
   const { data, error } = await supabase
     .from('pedidos')
     .update({ 
       estado: nuevoEstado,
-      wompi_transaction_id: transactionId
+      wompi_transaction_id: transactionId,
+      wompi_estado: statusWompi,
+      wompi_payment_method: paymentMethod || null
     })
-    .eq('wompi_referencia', referencia)
+    .eq('id', existingOrder.id)
     .select()
-    .single()
 
   if (error) throw error
-  return data
+  if (!data || data.length === 0) {
+    throw new Error(`El pedido ${existingOrder.id} fue encontrado, pero tu usuario no tiene permisos RLS para actualizarlo a ${nuevoEstado}.`)
+  }
+  return data[0]
 }

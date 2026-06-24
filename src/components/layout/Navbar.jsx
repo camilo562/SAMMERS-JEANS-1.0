@@ -15,7 +15,7 @@ const NAV_LINKS = [
   { label: 'Inicio', to: '/' },
   { label: 'Hombres', to: '/catalogo?genero=hombre' },
   { label: 'Mujeres', to: '/catalogo?genero=mujer' },
-  { label: 'Acerca de', to: '/acerca' },
+  { label: 'Acerca de', to: '/sobre-nosotros' },
 ]
 
 function Navbar() {
@@ -60,7 +60,18 @@ function Navbar() {
 
   const esRutaActiva = (to) => {
     if (to === '/') return location.pathname === '/'
-    return location.pathname.startsWith(to.split('?')[0])
+    
+    const [path, query] = to.split('?')
+    
+    // Si no estamos en la ruta principal, no está activa
+    if (!location.pathname.startsWith(path)) return false
+    
+    // Si el link tiene query (ej: ?genero=hombre), verificar que la URL actual lo tenga
+    if (query) {
+      return location.search.includes(query)
+    }
+    
+    return true
   }
 
   return (

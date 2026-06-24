@@ -1,17 +1,22 @@
 
 /**
  * PÁGINA: Checkout (Finalización de Compra)
- * Gestiona el cierre de la transacción. Recopila la dirección de envío, 
- * calcula los costos totales (incluyendo envío fijo) y conecta con la 
- * pasarela de pagos (Wompi).
+ * 
+ * FLUJO CORRECTO:
+ * 1. El usuario llena el formulario de envío.
+ * 2. Al hacer clic en "Ir a pagar", se guarda el contexto en sessionStorage
+ *    y se abre el Widget de Wompi. NO se crea ningún pedido aquí.
+ * 3. Si el usuario completa el pago → Wompi redirige a /pago-resultado
+ *    donde SÍ se crea el pedido.
+ * 4. Si el usuario CIERRA Wompi sin pagar → se queda en esta misma página
+ *    con un mensaje de aviso. No se genera ningún pedido.
  */
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useCarrito } from '../context/CarritoContext'
-import { crearPedido, guardarReferenciaWompi } from '../services/pedidosService'
 import { generarReferenciaWompi, abrirWidgetWompi } from '../services/wompiService'
-import { CreditCard, Truck, AlertCircle, User } from 'lucide-react'
+import { CreditCard, Truck, AlertCircle, User, XCircle, RefreshCw } from 'lucide-react'
 import { useSEO } from '../hooks/useSEO'
 
 function Checkout() {
@@ -24,15 +29,16 @@ function Checkout() {
   const { usuario, perfil } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const { limpiarCarrito, items: todosLosItems, eliminarDelCarrito } = useCarrito()
+  const { eliminarDelCarrito } = useCarrito()
 
   // Recibir los items seleccionados desde el Carrito
   const itemsAComprar = location.state?.itemsAComprar || []
 
-  // ⚠️ Los hooks SIEMPRE deben estar antes de cualquier return condicional (Reglas de React)
+  // Los hooks SIEMPRE deben estar antes de cualquier return condicional (Reglas de React)
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
-  const [mostrarModalSim, setMostrarModalSim] = useState(false)
+  // null = sin acción previa | 'cerrado' = usuario cerró Wompi sin pagar
+  const [estadoWidget, setEstadoWidget] = useState(null)
 
   // Datos del formulario de envio
   const [datosEnvio, setDatosEnvio] = useState({
@@ -47,7 +53,7 @@ function Checkout() {
   if (!usuario) return <Navigate to="/login" />
   if (itemsAComprar.length === 0) return <Navigate to="/carrito" />
 
-  // Calculos (Envio fijo de $14.000 como indico el usuario)
+  // Calculos (Envio fijo de $14.000 como indicó el usuario)
   const COSTO_ENVIO = 14000
   const subtotal = itemsAComprar.reduce((acc, i) => acc + Number(i.precio) * i.cantidad, 0)
   const total = subtotal + COSTO_ENVIO
@@ -58,12 +64,14 @@ function Checkout() {
     setDatosEnvio(prev => ({ ...prev, [name]: value }))
   }
 
-  // Ejecuta la limpieza del carrito local
-  const limpiarCarritoTrasPago = () => {
+  // Limpia los items comprados del carrito local (solo cuando el pago se confirma)
+  const limpiarItemsPagados = () => {
     itemsAComprar.forEach(item => eliminarDelCarrito(item.id, item.talla))
   }
 
   // BLOQUE: Integración Wompi
+  // IMPORTANTE: El pedido NO se crea aquí. Solo abrimos el widget.
+  // El pedido se crea en PagoResultado.jsx una vez Wompi confirma el pago.
   const procesarPago = async (e) => {
     e.preventDefault()
 
@@ -75,21 +83,26 @@ function Checkout() {
     try {
       setCargando(true)
       setError(null)
+      setEstadoWidget(null)
 
-      // 1. Crear el pedido en estado 'pendiente'
-      const pedidoGuardado = await crearPedido({
+      // 1. Generar una referencia temporal (sin ID de pedido en BD todavía)
+      //    Usamos el UID del usuario + timestamp para unicidad
+      const referenciaTemp = `SAMMERS-${usuario.id.slice(0, 8)}-${Date.now()}`
+
+      // 2. Guardar todos los datos necesarios en sessionStorage
+      //    para recuperarlos en PagoResultado.jsx cuando Wompi confirme
+      const contextoPago = {
         usuarioId: usuario.id,
         items: itemsAComprar,
         datosEnvio,
         subtotal,
-        costoEnvio: COSTO_ENVIO
-      })
+        costoEnvio: COSTO_ENVIO,
+        total,
+        referencia: referenciaTemp
+      }
+      sessionStorage.setItem('sammers_checkout_context', JSON.stringify(contextoPago))
 
-      // 2. Generar y guardar referencia de Wompi
-      const referencia = generarReferenciaWompi(pedidoGuardado.id)
-      await guardarReferenciaWompi(pedidoGuardado.id, referencia)
-
-      // 3. Preparar datos del cliente
+      // 3. Preparar datos del cliente para pre-llenar el formulario de Wompi
       const customerData = {
         email: usuario.email,
         fullName: `${perfil?.nombre || ''} ${perfil?.apellido || ''}`.trim(),
@@ -99,29 +112,29 @@ function Checkout() {
         legalIdType: perfil?.tipo_documento || 'CC'
       }
 
-      // 4. Limpiar el carrito local (asumimos intención de compra)
-      limpiarCarritoTrasPago()
-
-      // 5. Abrir el Widget
+      // 4. Abrir el Widget de Wompi (sin haber creado ningún pedido)
       const transaction = await abrirWidgetWompi({
         amountInCents: total * 100,
-        referencia,
+        referencia: referenciaTemp,
         customerData
       })
 
-      // Cuando el widget se cierra, recibimos la transacción. 
-      // Redirigimos manualmente a la página de resultados.
+      // 5. Evaluar el resultado del widget
       if (transaction && transaction.id) {
+        // El usuario completó algún paso en Wompi → ir a verificar resultado
+        // Limpiamos el carrito ya que el usuario finalizó la intención de compra
+        limpiarItemsPagados()
         navigate(`/pago-resultado?id=${transaction.id}`)
       } else {
-        // Si no hay id, probablemente el usuario cerró el widget sin pagar.
-        // Lo mandamos a sus pedidos para que vea el pedido pendiente.
-        navigate('/perfil?tab=pedidos')
+        // El usuario cerró el widget sin completar el pago
+        // NO se ha creado ningún pedido. Se queda en el checkout.
+        setEstadoWidget('cerrado')
+        setCargando(false)
       }
 
     } catch (err) {
       console.error(err)
-      setError(`Hubo un error: ${err.message || 'Intenta nuevamente.'}`)
+      setError(`Hubo un error al abrir la pasarela de pago: ${err.message || 'Intenta nuevamente.'}`)
       setCargando(false)
     }
   }
@@ -162,10 +175,28 @@ function Checkout() {
                 <Truck className="w-5 h-5" /> Dirección de Envío
               </h2>
 
+              {/* Mensaje de error técnico */}
               {error && (
                 <div className="mb-6 p-4 bg-error/10 border border-error/20 text-error rounded-lg text-sm flex items-start gap-2">
                   <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                   <span>{error}</span>
+                </div>
+              )}
+
+              {/* ── Aviso cuando el usuario cierra Wompi sin pagar ── */}
+              {estadoWidget === 'cerrado' && (
+                <div className="mb-6 p-5 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-3">
+                  <XCircle className="w-6 h-6 text-amber-500 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-amber-800 mb-1">
+                      Pago no completado
+                    </p>
+                    <p className="text-sm text-amber-700">
+                      Parece que cerraste la ventana de pago antes de finalizar.{' '}
+                      <strong>No te preocupes, no se generó ningún pedido.</strong>{' '}
+                      Vuelve a completar los pasos de pago cuando estés listo.
+                    </p>
+                  </div>
                 </div>
               )}
 
@@ -183,10 +214,38 @@ function Checkout() {
                     <option value="">Selecciona...</option>
                     <option value="Antioquia">Antioquia</option>
                     <option value="Atlantico">Atlántico</option>
+                    <option value="Arauca">Arauca</option>
                     <option value="Bogota">Bogotá D.C.</option>
                     <option value="Cundinamarca">Cundinamarca</option>
+                    <option value="Cordoba">Cordoba</option>
+                    <option value="Quindio">Quindio</option>
+                    <option value="Atlantico">Atlantico</option>
+                    <option value="Bolivar">Bolivar</option>
+                    <option value="Boyaca">Boyaca</option>
+                    <option value="Caldas">Caldas</option>
+                    <option value="Caqueta">Caqueta</option>
+                    <option value="Cauca">Cauca</option>
+                    <option value="Huila">Huila</option>
+                    <option value="Magdalena">Magdalena</option>
+                    <option value="Quindio">Quindio</option>
+                    <option value="Risaralda">Risaralda</option>
+                    <option value="Meta">Meta</option>
+                    <option value="Norte de santander">Norte de santander</option>
+                    <option value="Santander">Santander</option>
+                    <option value="Sucre">Sucre</option>
+                    <option value="Tolima">Tolima</option>
+                    <option value="Nariño">Nariño</option>
+                    <option value="Bolivar">Bolivar</option>
+                    <option value="Choco">Choco</option>
+                    <option value="La Guajira">La Guajira</option>
+                    <option value="Putumayo">Putumayo</option>
+                    <option value="Amazonas">Amazonas</option>
+                    <option value="Guainia">Guainia</option>
+                    <option value="Guaviare">Guaviare</option>
+                    <option value="Arauca">Arauca</option>
                     <option value="Valle">Valle del Cauca</option>
-                    {/* Agrega más según necesites */}
+                    <option value="Casanare">Casanare</option>
+
                   </select>
                 </div>
 
@@ -285,7 +344,16 @@ function Checkout() {
                 disabled={cargando}
                 className="w-full bg-[#1A1A1A] hover:bg-black text-white py-4 rounded-xl font-display font-semibold transition-colors flex items-center justify-center gap-2 shadow-md disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                {cargando ? 'Preparando pedido...' : (
+                {cargando ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Abriendo pasarela...
+                  </>
+                ) : estadoWidget === 'cerrado' ? (
+                  <>
+                    <RefreshCw className="w-5 h-5" /> Volver a intentar el pago
+                  </>
+                ) : (
                   <><CreditCard className="w-5 h-5" /> Ir a pagar</>
                 )}
               </button>
