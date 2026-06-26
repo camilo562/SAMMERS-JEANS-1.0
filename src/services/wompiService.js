@@ -58,13 +58,15 @@ export function abrirWidgetWompi({ amountInCents, referencia, customerData }) {
       const hashHex = await calcularFirmaIntegridad(referencia, montoEnteroCents, integritySecret)
 
       // Construir la configuración del widget
+      // IMPORTANTE: redirectUrl NO se usa en el modo programático (JS).
+      // Esa propiedad es exclusiva del modo HTML (<script data-*>).
+      // El resultado del pago llega vía el callback de checkout.open().
       const configWidget = {
         currency: 'COP',
         amountInCents: montoEnteroCents,
         reference: referencia,
         publicKey: publicKey.trim(),
         signature: { integrity: hashHex }
-        // Eliminamos redirectUrl para que use el callback de React
       }
 
       // Agregar datos del comprador si están disponibles (pre-llena el formulario de Wompi)
@@ -79,12 +81,24 @@ export function abrirWidgetWompi({ amountInCents, referencia, customerData }) {
         }
       }
 
-      // Validar que el widget de Wompi esté cargado
-      if (typeof window.WidgetCheckout === 'undefined') {
-        throw new Error(
-          'El widget de Wompi no está cargado. Verifica que el script esté en index.html y que haya conexión a internet.'
-        )
-      }
+      // Esperar a que el script de Wompi termine de cargar (por si tiene defer).
+      // Intenta hasta 10 veces con 500ms de pausa entre intentos (5s total).
+      const waitForWidget = () => new Promise((res, rej) => {
+        let attempts = 0
+        const check = () => {
+          if (typeof window.WidgetCheckout !== 'undefined') {
+            res()
+          } else if (attempts >= 10) {
+            rej(new Error('El widget de Wompi no cargó a tiempo. Verifica tu conexión a internet.'))
+          } else {
+            attempts++
+            setTimeout(check, 500)
+          }
+        }
+        check()
+      })
+
+      await waitForWidget()
 
       // Usar setTimeout para abrir el widget fuera del ciclo de renderizado de React.
       // Esto evita el error 'removeChild' que ocurre cuando el widget de Wompi
@@ -111,16 +125,27 @@ export function abrirWidgetWompi({ amountInCents, referencia, customerData }) {
           const onWindowFocus = () => {
             window.removeEventListener('focus', onWindowFocus)
             if (!callbackFired) {
-              console.warn('[Wompi] Widget cerrado sin completar el pago (detectado por window.focus).')
-              resolve(null) // → Checkout recibirá null y mostrará el aviso
+              // IMPORTANTE: Agregamos un delay adicional de 1000ms antes de resolver
+              // con null. Esto le da tiempo suficiente al callback oficial de Wompi
+              // para dispararse si el pago fue completado (ej. Nequi regresa al tab).
+              // Solo si tras ese segundo adicional el callback sigue sin dispararse,
+              // entonces sí asumimos que el usuario cerró sin pagar.
+              setTimeout(() => {
+                if (!callbackFired) {
+                  console.warn('[Wompi] Widget cerrado sin completar el pago (detectado por window.focus + delay).')
+                  resolve(null) // → Checkout recibirá null y mostrará el aviso
+                }
+              }, 1000)
             }
           }
 
-          // Registrar el listener con un pequeño delay para evitar que se
-          // dispare inmediatamente si la ventana ya tiene foco al abrir.
+          // Registrar el listener con un delay de 3000ms:
+          // - Evita dispararse inmediatamente si la ventana ya tiene foco al abrir.
+          // - Da tiempo a que el widget de Wompi se inicialice completamente
+          //   antes de empezar a monitorear el foco de la ventana principal.
           setTimeout(() => {
             window.addEventListener('focus', onWindowFocus)
-          }, 500)
+          }, 3000)
 
           checkout.open((result) => {
             // Callback oficial de Wompi: se dispara al completar o cancelar

@@ -121,13 +121,20 @@ function Checkout() {
 
       // 5. Evaluar el resultado del widget
       if (transaction && transaction.id) {
-        // El usuario completó algún paso en Wompi → ir a verificar resultado
-        // Limpiamos el carrito ya que el usuario finalizó la intención de compra
+        // CASO A: El callback oficial de Wompi trajo el ID de transacción
+        // Limpiamos el carrito y navegamos a la página de resultado
         limpiarItemsPagados()
         navigate(`/pago-resultado?id=${transaction.id}`)
       } else {
-        // El usuario cerró el widget sin completar el pago
-        // NO se ha creado ningún pedido. Se queda en el checkout.
+        // CASO B: La promise resolvió null.
+        // Esto puede significar dos cosas:
+        //   (1) El usuario cerró el widget sin pagar → mostrar aviso
+        //   (2) Wompi redirigió via redirectUrl (Nequi/PSE) → el browser
+        //       navegó automáticamente a /pago-resultado y esta línea
+        //       nunca se verá porque el componente ya se desmontó.
+        //
+        // Para el caso (1), si el redirectUrl estaba activo y la sesión
+        // fue interrumpida, mostramos el aviso estándar.
         setEstadoWidget('cerrado')
         setCargando(false)
       }

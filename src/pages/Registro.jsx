@@ -74,7 +74,14 @@ function Registro() {
     } else if (!/^3\d{9}$/.test(formData.telefono)) {
       nuevosErrores.telefono = 'El teléfono debe tener 10 dígitos y empezar por 3'
     }
-    if (!formData.email.trim()) nuevosErrores.email = 'El correo electrónico es obligatorio'
+    
+    if (!formData.email.trim()) {
+      nuevosErrores.email = 'El correo electrónico es obligatorio'
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      nuevosErrores.email = 'El formato del correo no es válido'
+    } else if (!formData.email.endsWith('@gmail.com') && !formData.email.endsWith('@hotmail.com')) {
+      nuevosErrores.email = 'El correo debe ser @gmail.com o @hotmail.com'
+    }
     
     if (!formData.password) {
       nuevosErrores.password = 'La contraseña es obligatoria'

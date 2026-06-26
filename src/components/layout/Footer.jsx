@@ -46,6 +46,7 @@ function Footer() {
             <ul className="space-y-2 text-sm text-gray-300">
               <li><Link to="https://www.nequi.com.co">Nequi</Link></li>
               <li><Link to="https://www.grupobancolombia.com">Bancolombia</Link></li>
+              <li><Link to="https://www.wompi.com.co">wompi</Link></li>
             </ul>
           </div>
         </div>
